@@ -1,0 +1,32 @@
+name: Build iPhone app
+
+# Run it by hand: GitHub > Actions > "Build iPhone app" > Run workflow.
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+
+      - run: flutter config --no-enable-swift-package-manager
+      - run: flutter pub get
+
+      # Unsigned build; Sideloadly signs it with your Apple ID when installing.
+      - run: flutter build ios --release --no-codesign
+
+      - name: Package as .ipa
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Wakey.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wakey-iPhone
+          path: Wakey.ipa
