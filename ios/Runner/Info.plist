@@ -33,6 +33,8 @@
 	<array>
 		<string>com.gdelataillade.fetch</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Wakey rings your alarms on the Lock Screen so you can get to the puzzle.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

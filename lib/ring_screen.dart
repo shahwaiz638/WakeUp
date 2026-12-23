@@ -95,7 +95,7 @@ class _RingScreenState extends State<RingScreen> {
       canPop: widget.isPreview,
       child: Scaffold(
         appBar: widget.isPreview
-            ? AppBar(title: const Text('Puzzle preview'))
+            ? AppBar(title: const Text('puzzle preview 👀'))
             : null,
         body: SafeArea(
           child: Padding(
@@ -106,14 +106,17 @@ class _RingScreenState extends State<RingScreen> {
                   Text(
                     _now,
                     style: TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w300,
+                      fontSize: 52,
+                      fontWeight: FontWeight.w900,
                       color: scheme.primary,
                     ),
                   ),
                   Text(
-                    label.isEmpty ? 'Solve the puzzle to stop the alarm' : label,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    label.isEmpty ? 'wakey wakey ☀️ solve it to stop' : label,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],

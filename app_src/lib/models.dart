@@ -33,6 +33,7 @@ class WakeAlarm {
     this.enabled = true,
     this.remoteId,
     this.fromName = '',
+    this.ringAt,
   }) : days = days ?? <int>{};
 
   final int id;
@@ -53,6 +54,10 @@ class WakeAlarm {
   String fromName;
 
   bool get fromPartner => remoteId != null;
+
+  /// When this alarm is next due. Still in the past = it went off and the
+  /// puzzle has not been solved yet.
+  DateTime? ringAt;
 
   bool get repeats => days.isNotEmpty;
 
@@ -103,6 +108,7 @@ class WakeAlarm {
         enabled: enabled,
         remoteId: remoteId,
         fromName: fromName,
+        ringAt: ringAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -116,6 +122,7 @@ class WakeAlarm {
         'enabled': enabled,
         'remoteId': remoteId,
         'fromName': fromName,
+        'ringAt': ringAt?.millisecondsSinceEpoch,
       };
 
   factory WakeAlarm.fromJson(Map<String, dynamic> j) => WakeAlarm(
@@ -135,6 +142,9 @@ class WakeAlarm {
         enabled: (j['enabled'] as bool?) ?? true,
         remoteId: j['remoteId'] as String?,
         fromName: (j['fromName'] as String?) ?? '',
+        ringAt: j['ringAt'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(j['ringAt'] as int),
       );
 
   static String encodeList(List<WakeAlarm> list) =>

@@ -2,6 +2,7 @@ import 'package:alarm/alarm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ios_alarms.dart';
 import 'models.dart';
 
 /// Keeps the list of alarms, saves it on the phone, and keeps the
@@ -37,19 +38,34 @@ class AlarmStore extends ChangeNotifier {
     _sort();
     // Re-arm everything in case the phone restarted or an alarm was missed.
     // Alarms that are ringing or already waiting are left untouched.
+    final now = DateTime.now();
+    var touched = false;
     for (final a in alarms) {
       if (!a.enabled) continue;
       try {
         if (await Alarm.isRinging(a.id)) continue;
-        final existing = await Alarm.getAlarm(a.id);
-        if (existing != null && existing.dateTime.isAfter(DateTime.now())) {
+        // iPhone: the alarm went off while the app was closed and the puzzle
+        // is still unsolved (for example after tapping "Solve puzzle" on the
+        // Lock Screen). Ring inside the app now so the puzzle shows.
+        final due = a.ringAt;
+        if (defaultTargetPlatform == TargetPlatform.iOS &&
+            due != null &&
+            now.isAfter(due) &&
+            now.difference(due) < const Duration(minutes: 30)) {
+          await Alarm.set(
+            alarmSettings: _settings(a, now.add(const Duration(seconds: 1))),
+          );
           continue;
         }
+        final existing = await Alarm.getAlarm(a.id);
+        if (existing != null && existing.dateTime.isAfter(now)) continue;
       } catch (e) {
         debugPrint('Could not check alarm ${a.id}: $e');
       }
       await _schedule(a);
+      touched = true;
     }
+    if (touched) await _persist();
     notifyListeners();
   }
 
@@ -86,7 +102,7 @@ class AlarmStore extends ChangeNotifier {
     if (enabled) {
       await _schedule(alarm);
     } else {
-      await Alarm.stop(alarm.id);
+      await _unschedule(alarm);
     }
     await _persist();
     notifyListeners();
@@ -142,7 +158,7 @@ class AlarmStore extends ChangeNotifier {
       if (next.enabled) {
         await _schedule(next);
       } else {
-        await Alarm.stop(next.id);
+        await _unschedule(next);
       }
     }
     final gone = alarms
@@ -150,7 +166,7 @@ class AlarmStore extends ChangeNotifier {
         .toList();
     for (final a in gone) {
       alarms.remove(a);
-      await Alarm.stop(a.id);
+      await _unschedule(a);
       changed = true;
     }
     if (!changed) return;
@@ -161,7 +177,7 @@ class AlarmStore extends ChangeNotifier {
 
   Future<void> delete(WakeAlarm alarm) async {
     alarms.removeWhere((a) => a.id == alarm.id);
-    await Alarm.stop(alarm.id);
+    await _unschedule(alarm);
     await _persist();
     notifyListeners();
   }
@@ -169,12 +185,14 @@ class AlarmStore extends ChangeNotifier {
   /// Called after the puzzle is solved.
   Future<void> dismissed(int id) async {
     await Alarm.stop(id);
+    await IosAlarms.cancel(id);
     final alarm = byId(id);
     if (alarm == null) return;
     if (alarm.repeats) {
       await _schedule(alarm);
     } else {
       alarm.enabled = false;
+      alarm.ringAt = null;
     }
     await _persist();
     notifyListeners();
@@ -194,37 +212,49 @@ class AlarmStore extends ChangeNotifier {
     await prefs.setInt(_nextIdKey, _nextId);
   }
 
+  String _title(WakeAlarm alarm) => alarm.label.isNotEmpty
+      ? alarm.label
+      : (alarm.fromPartner ? 'Alarm from ${alarm.fromName}' : 'Wake up');
+
+  AlarmSettings _settings(WakeAlarm alarm, DateTime when) => AlarmSettings(
+        id: alarm.id,
+        dateTime: when,
+        // null = the phone's default alarm sound.
+        assetAudioPath: null,
+        loopAudio: true,
+        vibrate: true,
+        warningNotificationOnKill:
+            defaultTargetPlatform == TargetPlatform.iOS,
+        androidFullScreenIntent: true,
+        // Swiping the app away must not silence the alarm.
+        androidStopAlarmOnTermination: false,
+        volumeSettings: const VolumeSettings.fixed(
+          volume: 0.9,
+          volumeEnforced: true,
+        ),
+        notificationSettings: NotificationSettings(
+          title: _title(alarm),
+          body: 'Open the app and solve the puzzle to stop the alarm.',
+          // No stop button and no swipe-to-stop: only the puzzle stops it.
+          stopButton: null,
+          androidStopAlarmOnDismiss: false,
+        ),
+      );
+
   Future<void> _schedule(WakeAlarm alarm) async {
-    final settings = AlarmSettings(
-      id: alarm.id,
-      dateTime: alarm.nextTime(),
-      // null = the phone's default alarm sound.
-      assetAudioPath: null,
-      loopAudio: true,
-      vibrate: true,
-      warningNotificationOnKill:
-          defaultTargetPlatform == TargetPlatform.iOS,
-      androidFullScreenIntent: true,
-      // Swiping the app away must not silence the alarm.
-      androidStopAlarmOnTermination: false,
-      volumeSettings: const VolumeSettings.fixed(
-        volume: 0.9,
-        volumeEnforced: true,
-      ),
-      notificationSettings: NotificationSettings(
-        title: alarm.label.isNotEmpty
-            ? alarm.label
-            : (alarm.fromPartner ? 'Alarm from ${alarm.fromName}' : 'Wake up'),
-        body: 'Open the app and solve the puzzle to stop the alarm.',
-        // No stop button and no swipe-to-stop: only the puzzle stops it.
-        stopButton: null,
-        androidStopAlarmOnDismiss: false,
-      ),
-    );
+    final when = alarm.nextTime();
+    alarm.ringAt = when;
     try {
-      await Alarm.set(alarmSettings: settings);
+      await Alarm.set(alarmSettings: _settings(alarm, when));
     } catch (e) {
       debugPrint('Could not schedule alarm ${alarm.id}: $e');
     }
+    await IosAlarms.schedule(alarm.id, when, _title(alarm));
+  }
+
+  Future<void> _unschedule(WakeAlarm alarm) async {
+    alarm.ringAt = null;
+    await Alarm.stop(alarm.id);
+    await IosAlarms.cancel(alarm.id);
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'alarm_store.dart';
 import 'models.dart';
 import 'ring_screen.dart';
+import 'theme.dart';
+import 'time_wheel.dart';
 
 /// Add or change one alarm. Everything fits on one screen.
 class EditScreen extends StatefulWidget {
@@ -37,18 +39,6 @@ class _EditScreenState extends State<EditScreen> {
   void dispose() {
     _label.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: alarm.hour, minute: alarm.minute),
-    );
-    if (picked == null) return;
-    setState(() {
-      alarm.hour = picked.hour;
-      alarm.minute = picked.minute;
-    });
   }
 
   Future<void> _save() async {
@@ -91,20 +81,21 @@ class _EditScreenState extends State<EditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final titles = Theme.of(context).textTheme.titleSmall;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: Text(
-          widget.heading ?? (widget.isNew ? 'New alarm' : 'Edit alarm'),
+          widget.heading ?? (widget.isNew ? 'new alarm ⏰' : 'edit alarm ✏️'),
+          style: Cute.title.copyWith(fontSize: 22),
         ),
         actions: [
           if (!widget.isNew)
             IconButton(
               tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
+              icon: const Text('🗑️', style: TextStyle(fontSize: 22)),
               onPressed: _delete,
             ),
+          const SizedBox(width: 6),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -113,45 +104,33 @@ class _EditScreenState extends State<EditScreen> {
           child: FilledButton(
             onPressed: _save,
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
+              backgroundColor: Cute.pink,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(60),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-            child: const Text('Save'),
+            child: const Text('save it 💖'),
           ),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         children: [
-          Center(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: _pickTime,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      alarm.timeText,
-                      style: TextStyle(
-                        fontSize: 76,
-                        fontWeight: FontWeight.w300,
-                        color: scheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(alarm.amPm, style: const TextStyle(fontSize: 22)),
-                  ],
-                ),
-              ),
-            ),
+          TimeWheel(
+            hour: alarm.hour,
+            minute: alarm.minute,
+            onChanged: (h, m) {
+              alarm.hour = h;
+              alarm.minute = m;
+            },
           ),
-          const SizedBox(height: 20),
-          Text('Repeat', style: titles),
-          const SizedBox(height: 8),
+          const SizedBox(height: 22),
+          const Text('repeat', style: Cute.section),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -165,48 +144,67 @@ class _EditScreenState extends State<EditScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 24),
-          Text('Puzzle', style: titles),
-          const SizedBox(height: 8),
-          SegmentedButton<PuzzleType>(
-            showSelectedIcon: false,
-            segments: [
+          const SizedBox(height: 22),
+          const Text('puzzle', style: Cute.section),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
               for (final p in PuzzleType.values)
-                ButtonSegment(value: p, label: Text(puzzleNames[p]!)),
+                _Pill(
+                  label: '${puzzleEmoji[p.index]} ${puzzleNames[p]}',
+                  selected: alarm.puzzle == p,
+                  color: Cute.pastel(p.index),
+                  onTap: () => setState(() => alarm.puzzle = p),
+                ),
             ],
-            selected: {alarm.puzzle},
-            onSelectionChanged: (s) => setState(() => alarm.puzzle = s.first),
           ),
-          const SizedBox(height: 24),
-          Text('Difficulty', style: titles),
-          const SizedBox(height: 8),
-          SegmentedButton<Difficulty>(
-            showSelectedIcon: false,
-            segments: [
+          const SizedBox(height: 22),
+          const Text('how hard', style: Cute.section),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
               for (final d in Difficulty.values)
-                ButtonSegment(value: d, label: Text(difficultyNames[d]!)),
+                _Pill(
+                  label: '${difficultyEmoji[d.index]} ${difficultyNames[d]}',
+                  selected: alarm.difficulty == d,
+                  color: Cute.pastel(d.index + 2),
+                  onTap: () => setState(() => alarm.difficulty = d),
+                ),
             ],
-            selected: {alarm.difficulty},
-            onSelectionChanged: (s) =>
-                setState(() => alarm.difficulty = s.first),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: TextButton(
               onPressed: _tryPuzzle,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Try this puzzle'),
+              style: TextButton.styleFrom(foregroundColor: Cute.pink),
+              child: const Text(
+                'try this puzzle 👀',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           TextField(
             controller: _label,
             maxLength: 30,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Label (optional)',
-              border: OutlineInputBorder(),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+            decoration: InputDecoration(
+              hintText: 'name it (optional)',
+              filled: true,
+              fillColor: Cute.cloud,
+              counterText: '',
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
         ],
@@ -228,23 +226,63 @@ class _DayDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      customBorder: const CircleBorder(),
+    return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         width: 42,
         height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: selected ? scheme.primary : scheme.surfaceContainerHighest,
+          color: selected ? Cute.pink : Cute.cloud,
         ),
         child: Text(
           letter,
           style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w900,
+            color: selected ? Colors.white : Cute.soft,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded, tappable choice. The chosen one gets a dark outline.
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? color : Cute.cloud,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? Cute.ink : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: selected ? Cute.ink : Cute.soft,
           ),
         ),
       ),

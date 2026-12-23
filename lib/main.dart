@@ -9,6 +9,7 @@ import 'alarm_store.dart';
 import 'cloud.dart';
 import 'home_screen.dart';
 import 'ring_screen.dart';
+import 'theme.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -89,13 +90,7 @@ class _WakeyAppState extends State<WakeyApp> with WidgetsBindingObserver {
       title: 'Wakey',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFFB300),
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: Cute.theme(),
       home: const HomeScreen(),
     );
   }
